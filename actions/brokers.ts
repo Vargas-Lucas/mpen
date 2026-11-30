@@ -109,8 +109,6 @@ export async function registerBroker(_state: BrokerState, formData: FormData): P
   await ensureBrokerSchema();
   const byEmail = await findBrokerByEmail(email);
   const byCpf = await findBrokerByCpf(cpf);
-  if (byEmail?.approved) return invalid("email", "Este e-mail já está cadastrado. Entre com a senha.");
-  if (byCpf?.approved) return invalid("cpf", "Este CPF já possui cadastro. Entre pela opção Já me cadastrei.");
 
   const passwordHash = hashPassword(password);
   let brokerId = byEmail?.id ?? byCpf?.id;
