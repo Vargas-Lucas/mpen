@@ -55,6 +55,15 @@ export async function findBrokerByEmail(email: string) {
   return rows[0] ?? null;
 }
 
+export async function findBrokerByCpf(cpf: string) {
+  await ensureBrokerSchema();
+  const rows = await query<Pick<BrokerRow, "id" | "email" | "approved">>(
+    "SELECT id, email, approved FROM brokers WHERE cpf = $1",
+    [cpf],
+  );
+  return rows[0] ?? null;
+}
+
 export async function createBrokerSession(email: string) {
   const jar = await cookies();
   jar.set(COOKIE, pack(email.trim().toLowerCase()), {

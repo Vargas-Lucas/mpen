@@ -9,6 +9,7 @@ import {
   createBrokerSession,
   findActiveBrokerReset,
   findBrokerApproval,
+  findBrokerByCpf,
   findBrokerByEmail,
   issueBrokerApproval,
   issueBrokerReset,
@@ -106,19 +107,33 @@ export async function registerBroker(_state: BrokerState, formData: FormData): P
   }
 
   await ensureBrokerSchema();
-  const sameEmail = await findBrokerByEmail(email);
-  if (sameEmail?.approved) return invalid("email", "Este e-mail já está cadastrado. Entre com a senha.");
-  if (sameEmail) return invalid("email", "Este cadastro já foi enviado e aguarda a aprovação da MPEN.");
-  const sameCpf = await query<{ id: number }>("SELECT id FROM brokers WHERE cpf = $1", [cpf]);
-  if (sameCpf.length > 0) return invalid("cpf", "Este CPF já está cadastrado.");
+  const byEmail = await findBrokerByEmail(email);
+  const byCpf = await findBrokerByCpf(cpf);
+  if (byEmail?.approved) return invalid("email", "Este e-mail já está cadastrado. Entre com a senha.");
+  if (byCpf?.approved) return invalid("cpf", "Este CPF já possui cadastro. Entre pela opção Já me cadastrei.");
 
-  const created = await query<{ id: number }>(
-    `INSERT INTO brokers (name, cpf, creci, agency, phone, email, password_hash, approved)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, FALSE)
-     RETURNING id`,
-    [name, cpf, creci, agency, phone, email, hashPassword(password)],
-  );
-  const brokerId = created[0]?.id;
+  const passwordHash = hashPassword(password);
+  let brokerId = byEmail?.id ?? byCpf?.id;
+  if (byEmail && byCpf && byEmail.id !== byCpf.id) {
+    await query(`DELETE FROM brokers WHERE id = $1`, [byCpf.id]);
+    brokerId = byEmail.id;
+  }
+  if (brokerId) {
+    await query(
+      `UPDATE brokers
+       SET name = $1, cpf = $2, creci = $3, agency = $4, phone = $5, email = $6, password_hash = $7, approved = FALSE
+       WHERE id = $8`,
+      [name, cpf, creci, agency, phone, email, passwordHash, brokerId],
+    );
+  } else {
+    const created = await query<{ id: number }>(
+      `INSERT INTO brokers (name, cpf, creci, agency, phone, email, password_hash, approved)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, FALSE)
+       RETURNING id`,
+      [name, cpf, creci, agency, phone, email, passwordHash],
+    );
+    brokerId = created[0]?.id;
+  }
   if (!brokerId) return { ok: false, message: "Não foi possível enviar o cadastro agora. Tente de novo em instantes." };
 
   const token = await issueBrokerApproval(brokerId);
@@ -137,7 +152,6 @@ export async function registerBroker(_state: BrokerState, formData: FormData): P
   } catch (error) {
     const reason = error instanceof Error ? error.message : "falha desconhecida";
     console.error(`Falha ao enviar a aprovação de ${email}: ${reason}`);
-    await query(`DELETE FROM brokers WHERE id = $1`, [brokerId]);
     return { ok: false, message: "Não foi possível enviar o cadastro agora. Tente de novo em instantes." };
   }
   return { ok: true, message: "Cadastro enviado. A MPEN vai analisar e liberar o seu acesso." };
