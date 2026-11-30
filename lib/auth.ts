@@ -2,8 +2,9 @@ import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { query } from "@/lib/db";
+import { ensureEditorSchema } from "@/lib/ensure-schema";
 
-export const EDITOR_EMAILS = ["lucasvargaspi@gmail.com", "vitoriapalavroduarte@gmail.com"] as const;
+export const EDITOR_EMAILS = ["lucasvargaspi@gmail.com", "vitoriapalavroduarte@gmail.com", "comercial@mpen.net.br"] as const;
 
 const COOKIE = "mpen_editor";
 const WEEK = 60 * 60 * 24 * 7;
@@ -68,6 +69,7 @@ function unpack(token: string): string | null {
 export async function findEditor(email: string) {
   const normalized = email.trim().toLowerCase();
   if (!allowed(normalized)) return null;
+  await ensureEditorSchema();
   const rows = await query<{ email: string; name: string; password_hash: string }>(
     "SELECT email, name, password_hash FROM editors WHERE lower(email) = $1",
     [normalized],

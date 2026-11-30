@@ -13,6 +13,14 @@ let developmentSchemaReady = false;
 let brokerSchemaReady = false;
 let brokerResetSchemaReady = false;
 let brokerApprovalSchemaReady = false;
+let editorSchemaReady = false;
+
+const COMERCIAL_EDITOR = {
+  email: "comercial@mpen.net.br",
+  name: "Comercial",
+  passwordHash:
+    "4f9b4c256950a0c9f1676a6e979ff841:2de213777e9e112058c723ff6685a0b4e00025e2c41a2e03eefb3f740f67bc6779a4736a109cc46722096788130ce29b1ef39c5b3711e842fb43372e4a2f1cbc",
+};
 
 export async function ensureBrokerSchema() {
   if (!brokerSchemaReady) {
@@ -57,6 +65,26 @@ export async function ensureBrokerSchema() {
     )
   `);
   brokerApprovalSchemaReady = true;
+}
+
+export async function ensureEditorSchema() {
+  if (editorSchemaReady) return;
+  await query(`
+    CREATE TABLE IF NOT EXISTS editors (
+      id SERIAL PRIMARY KEY,
+      email TEXT UNIQUE NOT NULL,
+      name TEXT NOT NULL,
+      password_hash TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  await query(
+    `INSERT INTO editors (email, name, password_hash)
+     VALUES ($1, $2, $3)
+     ON CONFLICT (email) DO UPDATE SET name = EXCLUDED.name, password_hash = EXCLUDED.password_hash`,
+    [COMERCIAL_EDITOR.email, COMERCIAL_EDITOR.name, COMERCIAL_EDITOR.passwordHash],
+  );
+  editorSchemaReady = true;
 }
 
 export async function ensureDevelopmentSchema() {
